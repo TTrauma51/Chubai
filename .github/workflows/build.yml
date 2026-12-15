@@ -17,11 +17,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip project
+      
+      - name: Inspect project archive
         run: |
-          unzip -oq ChubFeedProject.zip
-          test -f ChubFeedProject/settings.gradle.kts
-          test -f ChubFeedProject/app/build.gradle.kts
+          echo "=== ZIP CONTENTS ==="
+          unzip -l ChubFeedProject.zip | head -100
+
+          echo "=== EXTRACTING ==="
+          mkdir -p extracted
+          unzip -oq ChubFeedProject.zip -d extracted
+
+          echo "=== GRADLE FILES ==="
+          find extracted -maxdepth 6 -type f \
+            \( -name "settings.gradle" \
+            -o -name "settings.gradle.kts" \
+            -o -name "build.gradle" \
+            -o -name "build.gradle.kts" \)
+
 
       - name: Setup Java
         uses: actions/setup-java@v4
