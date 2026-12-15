@@ -17,23 +17,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      
-      - name: Inspect project archive
+      - name: Extract project
         run: |
-          echo "=== ZIP CONTENTS ==="
-          unzip -l ChubFeedProject.zip | head -100
-
-          echo "=== EXTRACTING ==="
           mkdir -p extracted
           unzip -oq ChubFeedProject.zip -d extracted
 
-          echo "=== GRADLE FILES ==="
-          find extracted -maxdepth 6 -type f \
-            \( -name "settings.gradle" \
-            -o -name "settings.gradle.kts" \
-            -o -name "build.gradle" \
-            -o -name "build.gradle.kts" \)
+      - name: Find Android project
+        shell: bash
+        run: |
+          APP_GRADLE=$(find extracted -type f \
+            \( -path '*/app/build.gradle' \
+            -o -path '*/app/build.gradle.kts' \) \
+            -print -quit)
 
+          if [ -z "$APP_GRADLE" ]; then
+            echo "ERROR: app/build.gradle not found!"
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+
+          echo "Android project: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -47,14 +55,20 @@ jobs:
           gradle-version: 8.9
 
       - name: Build debug APK
-        working-directory: ChubFeedProject
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle -p "$PROJECT_DIR" :app:assembleDebug \
+            --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          find "$PROJECT_DIR" -type f \
+            -path '*/build/outputs/apk/debug/*.apk'
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ChubFeed-APK
-          path: ChubFeedProject/app/build/outputs/apk/debug/app-debug.apk
+          path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           retention-days: 14
 
@@ -63,4 +77,4 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: ChubFeed build ${{ github.run_number }}
-          files: ChubFeedProject/app/build/outputs/apk/debug/app-debug.apk
+          files: '**/build/outputs/apk/debug/*.apk'
