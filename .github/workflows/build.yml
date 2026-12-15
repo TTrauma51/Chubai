@@ -1,3 +1,4 @@
+
 name: Build APK
 
 on:
@@ -11,27 +12,46 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Unzip project
-        run: unzip -oq ChubFeedProject.zip -x '.github/workflows/build.yml'
+        run: |
+          unzip -oq ChubFeedProject.zip
+          test -f ChubFeedProject/settings.gradle.kts
+          test -f ChubFeedProject/app/build.gradle.kts
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
       - name: Build debug APK
-        working-directory: .
-        run: gradle assembleDebug --no-daemon --stacktrace
+        working-directory: ChubFeedProject
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - uses: softprops/action-gh-release@v2
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChubFeed-APK
+          path: ChubFeedProject/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish APK to Releases
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: ChubFeed build ${{ github.run_number }}
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: ChubFeedProject/app/build/outputs/apk/debug/app-debug.apk
